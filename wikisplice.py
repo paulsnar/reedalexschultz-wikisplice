@@ -79,41 +79,17 @@ MATH_MAP = {
     "θ": [r"\\theta"],
 }
 
-def build_text_query(term: str, search_in: str = "text", include_math_map: bool = True) -> str:
-    """
-    Build a CirrusSearch srsearch string that prioritizes TEXT.
-    - search_in: 'text' | 'title' | 'both'
-    - include_math_map: add insource: variants for LaTeX macros when the term is a known glyph
-    """
-    clauses: List[str] = []
-    q = _quote_for_search(term)
-    if search_in in ("text", "both"):
-        clauses.append(f"insource:{q}")  # literal in wikitext
-        clauses.append(q)                # plain text index
-    if search_in in ("title", "both"):
-        clauses.append(f"intitle:{q}")
-    if include_math_map:
-        for k, variants in MATH_MAP.items():
-            if k in term or term in (k,):
-                for v in variants:
-                    clauses.append(f"insource:{_quote_for_search(v)}")
-    # If nothing added (shouldn't happen), fall back to quoted term
-    s = " OR ".join(dict.fromkeys([c for c in clauses if c.strip()])) or q
-    return s
-
-
 def wiki_search_batch(term: str, limit: int = 20, offset: int = 0, *, search_in: str = "text", include_math_map: bool = True) -> List[Tuple[str, str]]:
     """Return a batch of up to `limit` results using TEXT-first search."""
     import requests
     session = requests.Session()
     ua = "WikiSplice/1.6 (local script)"
-    srsearch = build_text_query(term, search_in=search_in, include_math_map=include_math_map)
     params = {
         "action": "query",
         "list": "search",
         "srnamespace": 0,  # main content
-        "srsearch": srsearch,
-        "srlimit": max(1, min(int(limit), 50)),
+        "srsearch": f"insource:/ {term} /",
+        "srlimit": 5,
         "sroffset": max(0, int(offset)),
         "format": "json",
         "utf8": 1,
